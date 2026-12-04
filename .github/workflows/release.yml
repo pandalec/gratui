@@ -77,3 +77,36 @@ jobs:
           else
             gh release create "${TAG}" dist/* --generate-notes
           fi
+
+  arch:
+    name: Arch Linux packages
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="$(mktemp -d)"
+          echo "WORK=${work}" >> "$GITHUB_ENV"
+          mkdir "${work}/dist"
+          gh release download "${GITHUB_REF_NAME}" --dir "${work}/dist"
+          cd "${work}/dist" && sha256sum -c checksums.txt
+      - name: Build packages
+        run: scripts/make-arch-repo.sh "${GITHUB_REF_NAME}" "${WORK}/dist" "${WORK}/repo"
+      - name: Publish arch-repo branch
+        run: |
+          git fetch origin arch-repo --depth=1 || true
+          if git show-ref -q --verify refs/remotes/origin/arch-repo; then
+            git switch -C arch-repo origin/arch-repo
+          else
+            git switch --orphan arch-repo
+          fi
+          rm -rf x86_64 aarch64
+          cp -r "${WORK}/repo/x86_64" "${WORK}/repo/aarch64" .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "repo: gratui ${GITHUB_REF_NAME}"
+          git push origin arch-repo
