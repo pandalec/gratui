@@ -9,6 +9,6 @@ ratatui = "0.28"
 crossterm = "0.28"
 clap = { version = "4.4", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
-toml = "0.8"
+toml = "1.2"
 xdg = "2.5"
 libc = "0.2"
