@@ -623,6 +623,12 @@ impl App {
     }
 
     fn handle_search_input(&mut self, key: KeyCode) {
+        // The history renders newest-first, so its Up is the newer
+        // run: the inverse of the task list.
+        let history = self
+            .search
+            .as_ref()
+            .is_some_and(|s| s.target == Focus::History);
         match key {
             KeyCode::Char(c) => {
                 if let Some(search) = &mut self.search {
@@ -638,8 +644,8 @@ impl App {
             }
             KeyCode::Enter => self.confirm_search(),
             KeyCode::Esc => self.cancel_search(),
-            KeyCode::Up => self.move_selection(-1),
-            KeyCode::Down => self.move_selection(1),
+            KeyCode::Up => self.move_selection(if history { 1 } else { -1 }),
+            KeyCode::Down => self.move_selection(if history { -1 } else { 1 }),
             _ => {}
         }
     }
@@ -1015,14 +1021,20 @@ impl App {
             .modifiers
             .contains(crossterm::event::KeyModifiers::CONTROL)
         {
+            // Overlays own the keyboard; only the run interrupt
+            // stays global.
+            let overlay = self.search_prompt_open()
+                || self.category_menu
+                || self.help
+                || self.options_modal.is_some();
             match key.code {
                 KeyCode::Char('c') => self.interrupt_run(),
-                KeyCode::Char('d') => self.half_page(true),
-                KeyCode::Char('u') => self.half_page(false),
+                KeyCode::Char('d') if !overlay => self.half_page(true),
+                KeyCode::Char('u') if !overlay => self.half_page(false),
                 // Terminals without the kitty keyboard protocol send
                 // Shift-Enter as a newline, which raw mode decodes
                 // as Ctrl+J.
-                KeyCode::Char('j') if !self.help && self.options_modal.is_none() => {
+                KeyCode::Char('j') if !overlay => {
                     self.open_options_modal();
                 }
                 _ => {}
@@ -1836,7 +1848,7 @@ mod tests {
 
         let path = crate::cache::cache_path(&app.working_dir);
         assert!(path.exists(), "the cleared history is persisted");
-        let data = crate::cache::load(&app.working_dir, false, 24).unwrap();
+        let data = crate::cache::load(&app.working_dir, app.config.show_all_tasks, 24).unwrap();
         assert!(data.runs.is_empty(), "the cache holds no runs anymore");
         let _ = std::fs::remove_file(path);
     }
@@ -1943,7 +1955,7 @@ mod tests {
         });
         app.save_cache();
 
-        let data = crate::cache::load(&app.working_dir, false, 24).unwrap();
+        let data = crate::cache::load(&app.working_dir, app.config.show_all_tasks, 24).unwrap();
         assert_eq!(data.runs[0].status, "interrupted");
         let restored = App::status_from_cache(&data.runs[0].status, data.runs[0].exit_code);
         assert_eq!(restored.label(), "INTERRUPT");
@@ -2921,6 +2933,32 @@ mod search_tests {
         // ends with the best match, which becomes the top row.
         assert_eq!(app.visible_runs(), vec![1, 0]);
         assert_eq!(app.selected_run, 0, "the selection snaps to the top row");
+    }
+
+    #[test]
+    fn prompt_arrows_follow_the_history_order() {
+        let mut app = test_app();
+        for task in ["hello", "shell"] {
+            app.runs.push(TaskRun {
+                task: task.into(),
+                output: vec![],
+                started_at: Instant::now(),
+                duration: Some(Duration::from_secs(1)),
+                status: RunStatus::Finished(0),
+            });
+        }
+        app.focus = Focus::History;
+        app.handle_key(KeyCode::Char('/'));
+        app.handle_key(KeyCode::Up);
+        assert_eq!(
+            app.selected_run, 1,
+            "Up in the history prompt selects the newer run"
+        );
+        app.handle_key(KeyCode::Down);
+        assert_eq!(
+            app.selected_run, 0,
+            "Down in the history prompt selects the older run"
+        );
     }
 
     #[test]

@@ -11,7 +11,7 @@ pub struct Config {
     // The preset flags offered in the Shift-Enter modal.
     #[serde(default = "default_preset_flags")]
     pub preset_flags: Vec<String>,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub show_all_tasks: bool,
     #[serde(default = "default_flavor")]
     pub flavor: String,
@@ -71,7 +71,7 @@ impl Default for Config {
             prefer_gradle_wrapper: default_true(),
             gradle_flags: Vec::new(),
             preset_flags: default_preset_flags(),
-            show_all_tasks: false,
+            show_all_tasks: default_true(),
             flavor: default_flavor(),
             layout: default_layout(),
             strip_percent: default_strip_percent(),
@@ -207,7 +207,7 @@ theme = "~/.config/yazi/theme.toml"
             assert_eq!(config.strip_percent, 85);
             assert!(config.theme.is_none());
             assert!(config.prefer_gradle_wrapper);
-            assert!(!config.show_all_tasks);
+            assert!(config.show_all_tasks);
             assert!(config.mouse);
 
             std::fs::remove_dir_all(&tmp).ok();
