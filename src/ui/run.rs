@@ -138,27 +138,6 @@ pub(crate) fn render_output(frame: &mut Frame, app: &App, area: Rect, theme: &Th
         .scroll((0, app.output_hscroll))
         .style(Style::default().fg(theme.text));
     frame.render_widget(paragraph, inner);
-
-    if let Some(offset) = app.output_scroll {
-        let indicator = format!(
-            " {} / {} ",
-            total.saturating_sub(visible_height + offset),
-            total
-        );
-        let popup = Rect {
-            x: area.right().saturating_sub(indicator.len() as u16 + 2),
-            y: area.bottom().saturating_sub(1),
-            width: indicator.len() as u16 + 1,
-            height: 1,
-        };
-        frame.render_widget(
-            Paragraph::new(Span::styled(
-                indicator,
-                Style::default().fg(theme.background).bg(theme.selected),
-            )),
-            popup,
-        );
-    }
 }
 
 #[cfg(test)]
