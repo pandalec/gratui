@@ -8,7 +8,7 @@ use std::{borrow::Cow, env};
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
-    style::{Style, Stylize},
+    style::Style,
     text::{Line, Span},
     widgets::{Block, Clear, List, ListState, Paragraph},
 };
