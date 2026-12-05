@@ -232,11 +232,8 @@ pub(crate) fn render_search_field(frame: &mut Frame, app: &App, content: Rect, t
         _ => app.visible_runs().len(),
     };
     let hint = " Enter confirm | Esc cancel ";
-    let input_width = query.chars().count() as u16 + 3; // "/" plus the cursor
-    // The input and the hint share one row, so the field must fit both.
-    let width = (input_width + hint.len() as u16 + 2)
-        .max(30)
-        .min(content.width);
+    // Fixed width so the box does not resize while typing.
+    let width = 60.min(content.width);
     let height = 3.min(content.height);
     let area = Rect {
         x: content.x + (content.width - width) / 2,
@@ -653,7 +650,8 @@ fn statusline_right(app: &App, theme: &Theme, visible: u16) -> Vec<Span<'static>
         }
     }
 
-    if let Some(query) = app.search_query() {
+    // While the prompt is open, its field shows query and count.
+    if let Some(query) = app.search_query().filter(|_| !app.search_prompt_open()) {
         let (visible, total) = if app.search_target() == Some(Focus::Tasks) {
             (
                 app.visible_tasks().len(),
@@ -1580,8 +1578,8 @@ mod tests {
         );
         let statusline = screen.lines().nth(statusline_row).unwrap();
         assert!(
-            statusline.contains("/cl"),
-            "the statusline shows the filter indicator: {statusline:?}"
+            !statusline.contains("/cl"),
+            "the open prompt is not duplicated in the statusline: {statusline:?}"
         );
 
         app.handle_key(KeyCode::Enter);
