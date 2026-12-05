@@ -108,7 +108,9 @@ impl Theme {
     }
 
     pub(crate) fn from_yazi(content: &str, detected: Flavor) -> Result<Self, toml::de::Error> {
-        let doc: toml::Value = content.parse()?;
+        // A document parses into Table; Value::from_str only takes a
+        // single TOML value since toml 1.x.
+        let doc: toml::Table = content.parse()?;
         let base_flavor = yazi_flavor(&doc).unwrap_or(detected);
         let mut theme = Self::built_in(base_flavor);
 
@@ -181,7 +183,7 @@ impl Theme {
 
     pub(crate) fn file_flavor(path: &Path) -> Option<Flavor> {
         let content = std::fs::read_to_string(path).ok()?;
-        let doc: toml::Value = content.parse().ok()?;
+        let doc: toml::Table = content.parse().ok()?;
         yazi_flavor(&doc)
     }
 
@@ -196,7 +198,7 @@ impl Theme {
     }
 }
 
-fn field_color(doc: &toml::Value, section: &str, key: &str, attr: &str) -> Option<Color> {
+fn field_color(doc: &toml::Table, section: &str, key: &str, attr: &str) -> Option<Color> {
     parse_hex(
         doc.get(section)?
             .as_table()?
@@ -207,7 +209,7 @@ fn field_color(doc: &toml::Value, section: &str, key: &str, attr: &str) -> Optio
     )
 }
 
-fn yazi_flavor(doc: &toml::Value) -> Option<Flavor> {
+fn yazi_flavor(doc: &toml::Table) -> Option<Flavor> {
     let Color::Rgb(r, g, b) = field_color(doc, "app", "overall", "bg")? else {
         return None;
     };
