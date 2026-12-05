@@ -1,5 +1,5 @@
 pkgname=gratui
-pkgver=0.1.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="Terminal UI for Gradle tasks"
 arch=(x86_64)
@@ -8,12 +8,12 @@ license=(MIT)
 depends=(glibc)
 # binaries are already stripped in the release artifacts
 options=(!strip)
-source=("gratui-v0.1.0-linux-amd64.tar.gz")
-sha256sums=('afc7f962a3628e01d2bb2d557aa85c01a4c69121ba869e85ece11eb4a8b5ec81')
+source=("gratui-v0.2.1-linux-amd64.tar.gz")
+sha256sums=('e5ca98d5eb51dbabcba7349f967fd45018d78bdaa7771e831bd46fe954006e03')
 
 package() {
-  install -Dm755 "gratui-v0.1.0-linux-amd64/gratui" "$pkgdir/usr/bin/gratui"
-  install -Dm644 "gratui-v0.1.0-linux-amd64/LICENSE" "$pkgdir/usr/share/licenses/gratui/LICENSE"
-  install -Dm644 "gratui-v0.1.0-linux-amd64/README.md" "$pkgdir/usr/share/doc/gratui/README.md"
+  install -Dm755 "gratui-v0.2.1-linux-amd64/gratui" "$pkgdir/usr/bin/gratui"
+  install -Dm644 "gratui-v0.2.1-linux-amd64/LICENSE" "$pkgdir/usr/share/licenses/gratui/LICENSE"
+  install -Dm644 "gratui-v0.2.1-linux-amd64/README.md" "$pkgdir/usr/share/doc/gratui/README.md"
   rm -rf "$pkgdir/usr/src"
 }
