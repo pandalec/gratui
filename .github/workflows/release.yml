@@ -96,21 +96,28 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Set version
         run: scripts/set-version.sh "${GITHUB_REF_NAME#v}"
-      - name: Commit
+      - name: Pull request
         env:
-          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Cargo.toml Cargo.lock
-          if git diff --cached --quiet; then
+          TAG="${GITHUB_REF_NAME}"
+          if git diff --quiet; then
             echo "version already synced"
             exit 0
           fi
-          git commit -m "release: sync version to ${GITHUB_REF_NAME}"
-          # The token pushes as the admin, bypassing the required
-          # status checks that block github-actions[bot] on main.
-          git push "https://x-access-token:${SYNC_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "release/${TAG}"
+          git add Cargo.toml Cargo.lock
+          git commit -m "release: sync version to ${TAG}"
+          git push origin --force "HEAD:refs/heads/release/${TAG}"
+          # Required status checks block direct pushes to main, so the
+          # bump goes through a PR. Created with the PAT (not
+          # GITHUB_TOKEN) so the pull_request event triggers CI on it.
+          gh pr create --title "release: sync version to ${TAG}" \
+            --body "Automated version sync for ${TAG}." \
+            --head "release/${TAG}" || true
+          gh pr merge "release/${TAG}" --auto --squash --delete-branch
 
   arch:
     name: Arch Linux packages

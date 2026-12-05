@@ -83,7 +83,7 @@ With `cache = true`, gratui writes its session to `/tmp/gratui-cache-<hash>.toml
 GitHub Actions (`.github/workflows/`):
 
 - **CI** runs on every push and pull request: `cargo check`, `cargo test`, `cargo fmt --check`, `cargo clippy -D warnings`, `cargo build` (all `--locked`).
-- **Release** runs on a `v*` tag: sets the tag's version in `Cargo.toml`/`Cargo.lock`, builds Linux binaries natively for amd64 (ubuntu-latest) and arm64 (ubuntu-24.04-arm), packages them as `gratui-<tag>-linux-<arch>.tar.gz` with a `checksums.txt`, and attaches them to the GitHub release. A follow-up job packages the release binaries as pacman packages and publishes them to the `arch-repo` branch, served as a pacman repository via GitHub Pages; another commits the released version back into `Cargo.toml` on `main`. Run `scripts/release.sh` to create one.
+- **Release** runs on a `v*` tag: sets the tag's version in `Cargo.toml`/`Cargo.lock`, builds Linux binaries natively for amd64 (ubuntu-latest) and arm64 (ubuntu-24.04-arm), packages them as `gratui-<tag>-linux-<arch>.tar.gz` with a `checksums.txt`, and publishes the GitHub release as a draft that gains its assets before being published once — compatible with immutable releases. A follow-up job packages the release binaries as pacman packages and publishes them to the `arch-repo` branch, served as a pacman repository via GitHub Pages; another opens a self-merging PR that writes the released version back into `Cargo.toml` on `main`. Run `scripts/release.sh` to create one.
 - **Dependabot** updates cargo dependencies and GitHub Actions daily; patch bumps auto-merge once CI passes.
 
 ## Theming
