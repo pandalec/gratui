@@ -232,7 +232,6 @@ pub(crate) fn render_search_field(frame: &mut Frame, app: &App, content: Rect, t
         _ => app.visible_runs().len(),
     };
     let hint = " Enter confirm | Esc cancel ";
-    // Fixed width so the box does not resize while typing.
     let width = 60.min(content.width);
     let height = 3.min(content.height);
     let area = Rect {

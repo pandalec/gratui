@@ -650,8 +650,6 @@ impl App {
         }
     }
 
-    // While typing, the selection follows the best match, which the
-    // ranking keeps on the top row of the focused list.
     fn select_top_match(&mut self) {
         let snapped = match self.focus {
             Focus::Tasks => self.visible_tasks().first().copied(),

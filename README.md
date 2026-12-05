@@ -23,7 +23,7 @@ Runs execute on a pty, so gradle keeps its rich console. Its redrawn progress ba
 | --------------------------- | ---------------------------------------------------------------- |
 | `j`/`k`, arrows             | Move selection                                                   |
 | `Enter`                     | Run the task / run the history entry again                       |
-| `Shift-Enter`               | Open the flags modal and run the task with the selection         |
+| `Shift-Enter`               | Open the flags modal and run the task with the selection (terminals without the kitty keyboard protocol: `Ctrl-J`) |
 | `g`/`G`                     | First / last entry                                               |
 | `1`/`2`/`3`, `h`/`l`, `Tab` | Focus Tasks / History / Detail                                   |
 | `/`                         | Fuzzy filter the tasks or the history                            |
