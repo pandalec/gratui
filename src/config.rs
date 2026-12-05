@@ -95,30 +95,23 @@ impl Config {
     }
 
     pub fn load() -> Self {
-        match BaseDirectories::with_prefix("gratui") {
-            Ok(xdg_dirs) => {
-                let config_path = xdg_dirs.find_config_file("config.toml");
-                if let Some(path) = config_path
-                    && let Ok(content) = std::fs::read_to_string(&path)
-                    && let Ok(config) = toml::from_str(&content)
-                {
-                    return config;
-                }
-                let default_config = Self::default();
-                if let Err(e) = default_config.save() {
-                    eprintln!("Warning: Failed to save default config: {}", e);
-                }
-                default_config
-            }
-            Err(e) => {
-                eprintln!("Warning: Failed to access XDG directories: {}", e);
-                Config::default()
-            }
+        let xdg_dirs = BaseDirectories::with_prefix("gratui");
+        let config_path = xdg_dirs.find_config_file("config.toml");
+        if let Some(path) = config_path
+            && let Ok(content) = std::fs::read_to_string(&path)
+            && let Ok(config) = toml::from_str(&content)
+        {
+            return config;
         }
+        let default_config = Self::default();
+        if let Err(e) = default_config.save() {
+            eprintln!("Warning: Failed to save default config: {}", e);
+        }
+        default_config
     }
 
     pub fn save(&self) -> io::Result<()> {
-        let dirs = BaseDirectories::with_prefix("gratui").map_err(io::Error::other)?;
+        let dirs = BaseDirectories::with_prefix("gratui");
         let config_path = dirs.place_config_file("config.toml")?;
 
         let content = toml::to_string(self).map_err(io::Error::other)?;

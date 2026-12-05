@@ -65,7 +65,6 @@ impl Drop for TerminalGuard {
 
 fn default_theme_path() -> Option<std::path::PathBuf> {
     xdg::BaseDirectories::with_prefix("gratui")
-        .ok()?
         .place_config_file("theme.toml")
         .ok()
 }
