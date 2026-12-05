@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Creates a gratui release on GitHub. The tag triggers the release
-# workflow, which writes the tag's version into Cargo.toml, builds,
-# uploads the assets, and syncs the version back to main.
+# Tags a gratui release. The release CI derives the version from the
+# tag, builds, and creates the GitHub release with its assets in one
+# step (.github/workflows/release.yml) — that way the flow also works
+# with immutable releases enabled.
 #
 # usage: release.sh [version]   (no argument: patch bump)
 set -euo pipefail
@@ -39,9 +40,7 @@ fi
 
 cargo test --quiet
 
-gh release create "v${new}" --target main \
-    --title "v${new}" \
-    --generate-notes
+git tag "v${new}"
 
-echo "released v${new}; watch with:"
-echo "  gh run watch"
+echo "tagged v${new}; publish with:"
+echo "  git push origin v${new}"
