@@ -134,20 +134,55 @@ jobs:
           mkdir "${work}/dist"
           gh release download "${GITHUB_REF_NAME}" --dir "${work}/dist"
           cd "${work}/dist" && sha256sum -c checksums.txt
-      - name: Build packages
-        run: scripts/make-arch-repo.sh "${GITHUB_REF_NAME}" "${WORK}/dist" "${WORK}/repo"
-      - name: Publish arch-repo branch
+      - name: Signing key
+        env:
+          SIGNING_KEY: ${{ secrets.ARCH_REPO_SIGNING_KEY }}
         run: |
-          git fetch origin arch-repo --depth=1 || true
-          if git show-ref -q --verify refs/remotes/origin/arch-repo; then
-            git switch -C arch-repo origin/arch-repo
-          else
-            git switch --orphan arch-repo
-          fi
-          rm -rf x86_64 aarch64
-          cp -r "${WORK}/repo/x86_64" "${WORK}/repo/aarch64" .
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [[ -n "${SIGNING_KEY}" ]] || {
+            echo "ARCH_REPO_SIGNING_KEY secret is missing" >&2
+            exit 1
+          }
+          printf '%s' "${SIGNING_KEY}" | base64 -d > "${WORK}/seckey.asc"
+          gpg --show-keys "${WORK}/seckey.asc"
+      - name: Clone pandale arch repo
+        env:
+          REPO_TOKEN: ${{ secrets.ARCH_REPO_TOKEN }}
+        run: |
+          git clone --depth=1 \
+            "https://x-access-token:${REPO_TOKEN}@github.com/pandalec/arch-repo.git" \
+            "${WORK}/site"
+      - name: Seed work dirs with the existing repo state
+        run: |
+          for arch in x86_64 aarch64; do
+            mkdir -p "${WORK}/repo/${arch}"
+            if [[ -d "${WORK}/site/${arch}" ]]; then
+              cp -a "${WORK}/site/${arch}/." "${WORK}/repo/${arch}/"
+            fi
+          done
+      - name: Build packages
+        env:
+          SIGN_PASS: ${{ secrets.ARCH_REPO_SIGNING_PASSPHRASE }}
+        run: >
+          scripts/make-arch-repo.sh "${GITHUB_REF_NAME}" "${WORK}/dist"
+          "${WORK}/repo" "${WORK}/seckey.asc"
+      - name: Export public key
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --import "${WORK}/seckey.asc"
+          gpg --armor --export > "${WORK}/pandale-repo.asc"
+          gpg --show-keys "${WORK}/pandale-repo.asc"
+      - name: Publish
+        env:
+          REPO_TOKEN: ${{ secrets.ARCH_REPO_TOKEN }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd "${WORK}/site"
+          rm -rf x86_64 aarch64 pandale-repo.asc
+          mkdir x86_64 aarch64
+          cp -a "${WORK}/repo/x86_64/." x86_64/
+          cp -a "${WORK}/repo/aarch64/." aarch64/
+          cp "${WORK}/pandale-repo.asc" .
           git add -A
-          git commit -m "repo: gratui ${GITHUB_REF_NAME}"
-          git push origin arch-repo
+          git commit -m "gratui ${GITHUB_REF_NAME}" || echo "repo already up to date"
+          git push

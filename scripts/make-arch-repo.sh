@@ -1,17 +1,34 @@
 #!/usr/bin/env bash
-# Builds the pacman repo for one gratui release: one package per
-# architecture, packaged from the prebuilt release tarballs, plus the
-# repo-add databases. All pacman tooling runs inside an
-# archlinux:base-devel container; the host only needs docker (the
-# CI runner has neither bsdtar nor repo-add, and its uid differs
-# from the container's builder user).
+# Builds the gratui packages for the general pandale pacman repo:
+# one package per architecture, packaged from the prebuilt release
+# tarballs, merged additively into the existing repo state (other
+# packages and the databases are kept, older gratui versions are
+# dropped). All pacman tooling runs inside an archlinux:base-devel
+# container; the host only needs docker (the CI runner has neither
+# bsdtar nor repo-add, and its uid differs from the container's
+# builder user).
 #
-# usage: make-arch-repo.sh <tag> <dist-dir> <out-dir>
+# usage: make-arch-repo.sh <tag> <dist-dir> <out-dir> [seckey] [keyid]
+#
+# <out-dir>/<arch> may already contain the published repo state;
+# the new packages are added to it and the pandale databases are
+# updated in place. With <seckey> (path to an armored secret signing
+# key) every package file gets a detached .sig and the databases are
+# signed via repo-add, so the repo works with SigLevel = Required.
+# <keyid> is only needed when <seckey> holds more than one key.
+# SIGN_PASS gives the key's passphrase (passphrase-less keys need
+# nothing).
 set -euo pipefail
 
 tag="$1"
 dist="$(realpath "$2")"
 out="$(realpath -m "$3")"
+seckey="${4:-}"
+if [[ -n "${seckey}" ]]; then
+  seckey="$(realpath "${seckey}")"
+  [[ -f "${seckey}" ]] || { echo "signing key not found: ${seckey}" >&2; exit 1; }
+fi
+keyid="${5:-}"
 pkgver="${tag#v}"
 
 build_arch() {
@@ -52,6 +69,9 @@ TARBALL='${tarball}'
 PKGVER='${pkgver}'
 HOST_UID='$(id -u)'
 HOST_GID='$(id -g)'
+SIGN_KEY='${seckey:+/seckey.asc}'
+SIGN_KEYID='${keyid}'
+SIGN_PASS='${SIGN_PASS:-}'
 EOF
   cat >> "${dir}/.build.sh" <<'EOF'
 useradd -m builder
@@ -67,8 +87,8 @@ if [[ "${ARCH}" != x86_64 ]]; then
   newfile="gratui-${PKGVER}-1-${ARCH}.pkg.tar.zst"
   tmp="$(mktemp -d)"
   bsdtar -xf "/work/${pkgfile}" -C "${tmp}"
-  sed -i "s/^arch = x86_64\$/arch = ${ARCH}/" "${tmp}/.PKGINFO"
-  sed -i "s/^pkgarch = x86_64\$/pkgarch = ${ARCH}/" "${tmp}/.BUILDINFO"
+  sed -i "s/^arch = x86_64$/arch = ${ARCH}/" "${tmp}/.PKGINFO"
+  sed -i "s/^pkgarch = x86_64$/pkgarch = ${ARCH}/" "${tmp}/.BUILDINFO"
   (
     cd "${tmp}"
     find . -mindepth 1 -print0 | LC_ALL=C sort -z \
@@ -82,18 +102,60 @@ if [[ "${ARCH}" != x86_64 ]]; then
   rm -rf "${tmp}"
 fi
 
-repo-add gratui.db.tar.gz gratui-*.pkg.tar.zst
-rm -f gratui.db.old gratui.files.old
+# The work dir may carry the published repo state. Drop older gratui
+# versions from it: repo-add replaces their db entries, but the stale
+# package files would linger on the server.
+newpkg="gratui-${PKGVER}-1-${ARCH}.pkg.tar.zst"
+find . -maxdepth 1 -name 'gratui-*.pkg.tar.zst*' ! -name "${newpkg}*" -delete
+
+if [[ -n "${SIGN_KEY}" ]]; then
+  # /tmp, not /work: the gnupg home must not leak into the published
+  # repo directory.
+  export GNUPGHOME=/tmp/gnupg
+  mkdir -p "${GNUPGHOME}"
+  chmod 700 "${GNUPGHOME}"
+  gpg --batch --import /seckey.asc
+  sign=(--batch --yes --detach-sign)
+  if [[ -n "${SIGN_KEYID}" ]]; then
+    sign+=(--local-user "${SIGN_KEYID}")
+  fi
+  if [[ -n "${SIGN_PASS}" ]]; then
+    # Loopback for our own calls; this also leaves the key unlocked in
+    # the agent so repo-add's gpgme signing below succeeds.
+    sign+=(--pinentry-mode loopback --passphrase "${SIGN_PASS}")
+  fi
+  for pkg in gratui-*.pkg.tar.zst; do
+    gpg "${sign[@]}" --output "${pkg}.sig" "${pkg}"
+  done
+  repo_add=(--sign)
+  if [[ -n "${SIGN_KEYID}" ]]; then
+    repo_add+=(--key "${SIGN_KEYID}")
+  fi
+  repo-add "${repo_add[@]}" pandale.db.tar.gz gratui-*.pkg.tar.zst
+else
+  repo-add pandale.db.tar.gz gratui-*.pkg.tar.zst
+fi
+
+rm -f pandale.db.old pandale.files.old
 # GitHub Pages does not reliably serve git symlinks; store the
 # databases the symlinks point to as regular files.
-cp -L gratui.db gratui.db.copy && mv gratui.db.copy gratui.db
-cp -L gratui.files gratui.files.copy && mv gratui.files.copy gratui.files
+for db in pandale.db pandale.files; do
+  cp -L "${db}" "${db}.copy" && mv "${db}.copy" "${db}"
+done
+if [[ -n "${SIGN_KEY}" ]]; then
+  for db in pandale.db.sig pandale.files.sig; do
+    cp -L "${db}" "${db}.copy" && mv "${db}.copy" "${db}"
+  done
+fi
 chown -R "${HOST_UID}:${HOST_GID}" /work
 rm /work/.build.sh
 EOF
 
-  docker run --rm -v "${dir}":/work -w /work archlinux:base-devel \
-    bash /work/.build.sh
+  local -a run_args=(--rm -v "${dir}":/work -w /work)
+  if [[ -n "${seckey}" ]]; then
+    run_args+=(-v "${seckey}":/seckey.asc:ro -e SIGN_PASS="${SIGN_PASS:-}")
+  fi
+  docker run "${run_args[@]}" archlinux:base-devel bash /work/.build.sh
 }
 
 build_arch x86_64 amd64

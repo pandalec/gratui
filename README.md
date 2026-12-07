@@ -78,12 +78,33 @@ cache_time_hours = 24 # a cache older than this is ignored
 
 With `cache = true`, gratui writes its session to `/tmp/gratui-cache-<hash>.toml` (one file per project directory) when the task list loads, when a run finishes, and on quit. On the next start, a cache younger than `cache_time_hours` (default 24) restores the state at once: the task list, the history with its output, and the selections — no loading spinner. `r` refreshes the tasks from gradle as usual. `cache = false` turns the feature off.
 
+## Arch Linux repo
+
+The `gratui` packages live in the general pandale Arch repository ([pandalec/arch-repo](https://github.com/pandalec/arch-repo), served via GitHub Pages). Packages and databases are signed with the `pandale repo` key; its public part is published as `pandale-repo.asc`. Import it, verify its fingerprint against this README, then locally sign it:
+
+```bash
+curl -fsSLO https://pandalec.github.io/arch-repo/pandale-repo.asc
+gpg --show-keys pandale-repo.asc
+sudo pacman-key --add pandale-repo.asc
+sudo pacman-key --lsign-key 531878C3031F546E48DC3E60919E665E0ACD3D80
+```
+
+Fingerprint: `5318 78C3 031F 546E 48DC 3E60 919E 665E 0ACD 3D80`
+
+`/etc/pacman.conf`:
+
+```ini
+[pandale]
+Server = https://pandalec.github.io/arch-repo/$arch
+SigLevel = Required
+```
+
 ## CI/CD
 
 GitHub Actions (`.github/workflows/`):
 
 - **CI** runs on every push and pull request: `cargo check`, `cargo test`, `cargo fmt --check`, `cargo clippy -D warnings`, `cargo build` (all `--locked`).
-- **Release** runs on a `v*` tag: sets the tag's version in `Cargo.toml`/`Cargo.lock`, builds Linux binaries natively for amd64 (ubuntu-latest) and arm64 (ubuntu-24.04-arm), packages them as `gratui-<tag>-linux-<arch>.tar.gz` with a `checksums.txt`, and publishes the GitHub release as a draft that gains its assets before being published once — compatible with immutable releases. A follow-up job packages the release binaries as pacman packages and publishes them to the `arch-repo` branch, served as a pacman repository via GitHub Pages; another opens a self-merging PR that writes the released version back into `Cargo.toml` on `main`. Run `scripts/release.sh` to create one.
+- **Release** runs on a `v*` tag: sets the tag's version in `Cargo.toml`/`Cargo.lock`, builds Linux binaries natively for amd64 (ubuntu-latest) and arm64 (ubuntu-24.04-arm), packages them as `gratui-<tag>-linux-<arch>.tar.gz` with a `checksums.txt`, and publishes the GitHub release as a draft that gains its assets before being published once — compatible with immutable releases. A follow-up job packages the release binaries as pacman packages — signed with the GPG key from the `ARCH_REPO_SIGNING_KEY` secret (and optional `ARCH_REPO_SIGNING_PASSPHRASE`) — and publishes them, their signatures, the signed databases, and the exported public key into the general [pandalec/arch-repo](https://github.com/pandalec/arch-repo) repository (pushed with the `ARCH_REPO_TOKEN` secret, served via GitHub Pages); another opens a self-merging PR that writes the released version back into `Cargo.toml` on `main`. Run `scripts/release.sh` to create one.
 - **Dependabot** updates cargo dependencies and GitHub Actions daily; patch bumps auto-merge once CI passes.
 
 ## Theming
