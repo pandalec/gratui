@@ -1602,6 +1602,10 @@ impl App {
 // take this lock to stay deterministic under the parallel test runner.
 pub(crate) mod test_env {
     pub(crate) static HOME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    // Cache tests share the /tmp/gradleproj cache file; without the
+    // lock one test's cleanup deletes the file another test just wrote.
+    pub(crate) static CACHE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 }
 
 #[cfg(test)]
@@ -1797,6 +1801,7 @@ mod tests {
 
     #[test]
     fn d_deletes_the_selected_history_entry() {
+        let _cache = crate::app::test_env::CACHE.lock().unwrap();
         let mut app = test_app();
         for task in ["build", "test", "lint"] {
             app.runs.push(pushed_run(task));
@@ -1834,6 +1839,7 @@ mod tests {
 
     #[test]
     fn shift_d_clears_the_whole_history() {
+        let _cache = crate::app::test_env::CACHE.lock().unwrap();
         let mut app = test_app();
         app.runs.push(pushed_run("build"));
         app.runs.push(pushed_run("test"));
@@ -1869,6 +1875,7 @@ mod tests {
 
     #[test]
     fn delete_keys_work_in_the_detail_pane() {
+        let _cache = crate::app::test_env::CACHE.lock().unwrap();
         let mut app = test_app();
         app.runs.push(pushed_run("build"));
         app.runs.push(pushed_run("test"));
@@ -1945,6 +1952,7 @@ mod tests {
 
     #[test]
     fn interrupted_runs_survive_the_cache_round_trip() {
+        let _cache = crate::app::test_env::CACHE.lock().unwrap();
         let mut app = test_app();
         app.config.cache = true;
         app.runs.push(TaskRun {
