@@ -198,7 +198,7 @@ impl App {
             base_flavor: Flavor::Dark,
             flavor: Flavor::Dark,
             flavor_toggled: false,
-            theme: Theme::terminal(),
+            theme: Theme::terminal(Flavor::Dark),
             theme_file: None,
             theme_mtime: None,
             receiver: None,
@@ -379,7 +379,7 @@ impl App {
             self.flavor = home;
             self.theme = match &self.theme_file {
                 Some(path) => Theme::load_path(path, home),
-                None => Theme::terminal(),
+                None => Theme::terminal(home),
             };
         }
         self.theme_mtime = self.theme_file_mtime();
