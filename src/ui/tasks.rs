@@ -74,9 +74,15 @@ fn render_task_list(
 
     let row_width = inner.width.saturating_sub(2) as usize;
 
+    let selected_position = visible
+        .iter()
+        .position(|&index| index == app.selected_task)
+        .unwrap_or(0);
+
     let items: Vec<Line> = visible
         .iter()
-        .map(|&index| {
+        .enumerate()
+        .map(|(position, &index)| {
             let task = &tasks[index];
             let name_style = if task.deprecated {
                 Style::default().fg(theme.dim)
@@ -102,19 +108,19 @@ fn render_task_list(
                 line.push(Span::raw(" ".repeat(gap)));
                 line.push(category);
             }
-            Line::from(line)
+            let mut line = Line::from(line);
+            if position == selected_position {
+                super::restyle_selected(&mut line, theme);
+            }
+            line
         })
         .collect();
 
     let list = List::new(items)
-        .highlight_style(Style::default().bg(theme.selected).fg(theme.background))
+        .highlight_style(Style::default().bg(theme.selected).fg(theme.selected_text))
         .highlight_symbol("▍ ");
 
     let mut state = ListState::default();
-    let selected_position = visible
-        .iter()
-        .position(|&index| index == app.selected_task)
-        .unwrap_or(0);
     // Seed the offset kept from the last frame, so ratatui scrolls
     // minimally instead of pinning the selection to a pane edge.
     *state.offset_mut() = app.tasks_offset;

@@ -211,12 +211,21 @@ fn render_blocked_notice(frame: &mut Frame, app: &App, area: Rect, theme: &Theme
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), centered);
 }
 
+// Span foreground colors override the list highlight style, so the
+// selected row's spans must carry the contrasting color themselves.
+pub(crate) fn restyle_selected(line: &mut Line<'_>, theme: &Theme) {
+    let style = Style::default().fg(theme.selected_text);
+    for span in line.spans.iter_mut() {
+        *span = std::mem::take(span).patch_style(style);
+    }
+}
+
 pub(crate) fn highlight_selection(frame: &mut Frame, app: &App) {
     let Some(selection) = app.selection() else {
         return;
     };
     let theme = app.theme();
-    let style = Style::default().fg(theme.background).bg(theme.selected);
+    let style = Style::default().fg(theme.selected_text).bg(theme.selected);
     let buffer = frame.buffer_mut();
     for (row, columns) in selection.line_ranges(app.detail_inner) {
         for column in columns {
@@ -331,10 +340,16 @@ fn render_options_modal(frame: &mut Frame, app: &App, content: Rect, theme: &The
         height: inner.height.saturating_sub(2),
         ..inner
     };
+    let selection = if app.options_input_focused() {
+        None
+    } else {
+        Some(app.options_selection())
+    };
     let items: Vec<Line> = presets
         .iter()
-        .map(|(flag, checked)| {
-            Line::from(vec![
+        .enumerate()
+        .map(|(position, (flag, checked))| {
+            let mut line = Line::from(vec![
                 Span::styled(
                     if *checked { "[x] " } else { "[ ] " },
                     if *checked {
@@ -344,15 +359,19 @@ fn render_options_modal(frame: &mut Frame, app: &App, content: Rect, theme: &The
                     },
                 ),
                 Span::styled(flag.clone(), Style::default().fg(theme.text)),
-            ])
+            ]);
+            if Some(position) == selection {
+                restyle_selected(&mut line, theme);
+            }
+            line
         })
         .collect();
     let list = List::new(items)
-        .highlight_style(Style::default().bg(theme.selected).fg(theme.background))
+        .highlight_style(Style::default().bg(theme.selected).fg(theme.selected_text))
         .highlight_symbol("▍ ");
     let mut state = ListState::default();
-    if !app.options_input_focused() {
-        state.select(Some(app.options_selection()));
+    if let Some(selection) = selection {
+        state.select(Some(selection));
     }
     frame.render_stateful_widget(list, list_area, &mut state);
 
@@ -361,13 +380,14 @@ fn render_options_modal(frame: &mut Frame, app: &App, content: Rect, theme: &The
         height: 1,
         ..inner
     };
-    let custom_line = Line::from(vec![
+    let mut custom_line = Line::from(vec![
         Span::styled("flags ", Style::default().fg(theme.dim)),
         Span::styled(custom, Style::default().fg(theme.text)),
         Span::styled("▎", Style::default().fg(theme.accent)),
     ]);
     let focus_style = if app.options_input_focused() {
-        Style::default().bg(theme.selected).fg(theme.background)
+        restyle_selected(&mut custom_line, theme);
+        Style::default().bg(theme.selected).fg(theme.selected_text)
     } else {
         Style::default()
     };
@@ -536,11 +556,13 @@ fn render_category_menu(frame: &mut Frame, app: &App, content: Rect, theme: &The
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
+    let selection = app.category_menu_selection();
     let items: Vec<Line> = categories
         .iter()
-        .map(|category| {
+        .enumerate()
+        .map(|(position, category)| {
             let checked = app.category_active(category);
-            Line::from(vec![
+            let mut line = Line::from(vec![
                 Span::styled(
                     if checked { "[x] " } else { "[ ] " },
                     if checked {
@@ -550,14 +572,18 @@ fn render_category_menu(frame: &mut Frame, app: &App, content: Rect, theme: &The
                     },
                 ),
                 Span::styled(category.clone(), Style::default().fg(theme.text)),
-            ])
+            ]);
+            if position == selection {
+                restyle_selected(&mut line, theme);
+            }
+            line
         })
         .collect();
     let list = List::new(items)
-        .highlight_style(Style::default().bg(theme.selected).fg(theme.background))
+        .highlight_style(Style::default().bg(theme.selected).fg(theme.selected_text))
         .highlight_symbol("▍ ");
     let mut state = ListState::default();
-    state.select(Some(app.category_menu_selection()));
+    state.select(Some(selection));
     frame.render_stateful_widget(list, inner, &mut state);
 }
 

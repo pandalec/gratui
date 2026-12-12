@@ -45,21 +45,28 @@ pub(crate) fn render_history(frame: &mut Frame, app: &App, area: Rect, theme: &T
     }
 
     let display: Vec<usize> = visible.iter().rev().copied().collect();
-    let items: Vec<Line> = display
-        .iter()
-        .map(|&index| history_entry_line(&app.runs[index], query, theme))
-        .collect();
-
-    let list = List::new(items)
-        .block(block)
-        .highlight_style(Style::default().bg(theme.selected).fg(theme.background))
-        .highlight_symbol("▍ ");
-
-    let mut state = ListState::default();
     let selected_position = display
         .iter()
         .position(|&index| index == app.selected_run)
         .unwrap_or(0);
+    let items: Vec<Line> = display
+        .iter()
+        .enumerate()
+        .map(|(position, &index)| {
+            let mut line = history_entry_line(&app.runs[index], query, theme);
+            if position == selected_position {
+                super::restyle_selected(&mut line, theme);
+            }
+            line
+        })
+        .collect();
+
+    let list = List::new(items)
+        .block(block)
+        .highlight_style(Style::default().bg(theme.selected).fg(theme.selected_text))
+        .highlight_symbol("▍ ");
+
+    let mut state = ListState::default();
     // Seed the offset kept from the last frame, so ratatui scrolls
     // minimally instead of pinning the selection to a pane edge.
     *state.offset_mut() = app.history_offset;

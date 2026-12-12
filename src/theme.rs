@@ -42,6 +42,7 @@ pub(crate) struct Theme {
     pub dim: Color,
     pub background: Color,
     pub selected: Color,
+    pub selected_text: Color,
     pub border: Color,
 }
 
@@ -67,6 +68,7 @@ impl Theme {
             dim: Color::DarkGray,
             background: Color::Reset,
             selected: Color::Blue,
+            selected_text: Color::White,
             border: Color::DarkGray,
         }
     }
@@ -85,6 +87,7 @@ impl Theme {
             dim: Color::Rgb(147, 153, 178),
             background: Color::Rgb(17, 17, 17),
             selected: Color::Rgb(137, 180, 250),
+            selected_text: Color::Rgb(17, 17, 17),
             border: Color::Rgb(127, 132, 156),
         }
     }
@@ -103,6 +106,7 @@ impl Theme {
             dim: Color::Rgb(124, 127, 147),
             background: Color::Rgb(250, 250, 251),
             selected: Color::Rgb(30, 102, 245),
+            selected_text: Color::Rgb(250, 250, 251),
             border: Color::Rgb(140, 143, 161),
         }
     }
@@ -150,6 +154,8 @@ impl Theme {
         if let Some(c) = field_color(&doc, "mgr", "find_keyword", "fg") {
             theme.warning = c;
         }
+
+        theme.selected_text = theme.background;
 
         Ok(theme)
     }
@@ -483,10 +489,22 @@ current = { fg = "#111111", bg = "#89b4fa" }
     }
 
     #[test]
+    fn selected_text_contrasts_with_selection() {
+        let dark = Theme::built_in(Flavor::Dark);
+        assert_eq!(dark.selected_text, dark.background);
+        assert_ne!(dark.selected_text, dark.selected);
+        let light = Theme::built_in(Flavor::Light);
+        assert_eq!(light.selected_text, light.background);
+        assert_ne!(light.selected_text, light.selected);
+        assert_eq!(Theme::terminal().selected_text, Color::White);
+    }
+
+    #[test]
     fn theme_file_background_decides_base_flavor() {
         let latte = "[app]\noverall = { bg = \"#fafafb\" }\n";
         let theme = Theme::from_yazi(latte, Flavor::Dark).unwrap();
         assert_eq!(theme.background, Color::Rgb(250, 250, 251));
+        assert_eq!(theme.selected_text, Color::Rgb(250, 250, 251));
         assert_eq!(theme.number, Color::Rgb(254, 100, 11), "latte base");
 
         let mocha = "[app]\noverall = { bg = \"#111111\" }\n";
