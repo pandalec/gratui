@@ -85,40 +85,6 @@ jobs:
           gh release upload "$TAG" dist/*
           gh api --method PATCH "/repos/{owner}/{repo}/releases/$release_id" -F draft=false
 
-  version:
-    name: Sync version to main
-    needs: release
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - name: Set version
-        run: scripts/set-version.sh "${GITHUB_REF_NAME#v}"
-      - name: Pull request
-        env:
-          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          if git diff --quiet; then
-            echo "version already synced"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "release/${TAG}"
-          git add Cargo.toml Cargo.lock
-          git commit -m "release: sync version to ${TAG}"
-          git push origin --force "HEAD:refs/heads/release/${TAG}"
-          # Required status checks block direct pushes to main, so the
-          # bump goes through a PR. Created with the PAT (not
-          # GITHUB_TOKEN) so the pull_request event triggers CI on it.
-          gh pr create --title "release: sync version to ${TAG}" \
-            --body "Automated version sync for ${TAG}." \
-            --head "release/${TAG}" || true
-          gh pr merge "release/${TAG}" --auto --squash --delete-branch
-
   arch:
     name: Arch Linux packages
     needs: release
