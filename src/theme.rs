@@ -54,7 +54,11 @@ impl Theme {
         }
     }
 
-    pub(crate) fn terminal() -> Self {
+    pub(crate) fn terminal(flavor: Flavor) -> Self {
+        // The selection bar uses the built-in RGB pair: the terminal's
+        // own blue is unknown, so ANSI Blue with white text can end up
+        // unreadable in either flavor.
+        let base = Self::built_in(flavor);
         Self {
             primary: Color::Yellow,
             mauve: Color::Magenta,
@@ -67,8 +71,8 @@ impl Theme {
             text: Color::Reset,
             dim: Color::DarkGray,
             background: Color::Reset,
-            selected: Color::Blue,
-            selected_text: Color::White,
+            selected: base.selected,
+            selected_text: base.selected_text,
             border: Color::DarkGray,
         }
     }
@@ -162,7 +166,7 @@ impl Theme {
 
     pub(crate) fn load_path(path: &Path, detected: Flavor) -> Self {
         if !path.exists() {
-            return Self::terminal();
+            return Self::terminal(detected);
         }
         let content = match std::fs::read_to_string(path) {
             Ok(content) => content,
@@ -171,7 +175,7 @@ impl Theme {
                     "Warning: failed to read theme '{}': {e}; using terminal colors",
                     path.display()
                 );
-                return Self::terminal();
+                return Self::terminal(detected);
             }
         };
 
@@ -182,7 +186,7 @@ impl Theme {
                     "Warning: failed to parse theme '{}': {e}; using terminal colors",
                     path.display()
                 );
-                Self::terminal()
+                Self::terminal(detected)
             }
         }
     }
@@ -480,11 +484,11 @@ current = { fg = "#111111", bg = "#89b4fa" }
 
     #[test]
     fn terminal_palette_uses_ansi_presets() {
-        let theme = Theme::terminal();
+        let theme = Theme::terminal(Flavor::Dark);
         assert_eq!(theme.primary, Color::Yellow);
         assert_eq!(theme.mauve, Color::Magenta);
         assert_eq!(theme.secondary, Color::Cyan);
-        assert_eq!(theme.selected, Color::Blue);
+        assert_eq!(theme.selected, Theme::built_in(Flavor::Dark).selected);
         assert_eq!(theme.dim, Color::DarkGray);
     }
 
@@ -496,7 +500,14 @@ current = { fg = "#111111", bg = "#89b4fa" }
         let light = Theme::built_in(Flavor::Light);
         assert_eq!(light.selected_text, light.background);
         assert_ne!(light.selected_text, light.selected);
-        assert_eq!(Theme::terminal().selected_text, Color::White);
+        assert_eq!(
+            Theme::terminal(Flavor::Dark).selected_text,
+            Theme::built_in(Flavor::Dark).selected_text
+        );
+        assert_eq!(
+            Theme::terminal(Flavor::Light).selected_text,
+            Theme::built_in(Flavor::Light).selected_text
+        );
     }
 
     #[test]

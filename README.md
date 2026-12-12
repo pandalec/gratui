@@ -104,11 +104,11 @@ SigLevel = Required
 GitHub Actions (`.github/workflows/`):
 
 - **CI** runs on every push and pull request: `cargo check`, `cargo test`, `cargo fmt --check`, `cargo clippy -D warnings`, `cargo build` (all `--locked`).
-- **Release** runs on a `v*` tag: sets the tag's version in `Cargo.toml`/`Cargo.lock`, builds Linux binaries natively for amd64 (ubuntu-latest) and arm64 (ubuntu-24.04-arm), packages them as `gratui-<tag>-linux-<arch>.tar.gz` with a `checksums.txt`, and publishes the GitHub release as a draft that gains its assets before being published once — compatible with immutable releases. A follow-up job packages the release binaries as pacman packages — signed with the GPG key from the `ARCH_REPO_SIGNING_KEY` secret (and optional `ARCH_REPO_SIGNING_PASSPHRASE`) — and publishes them, their signatures, the signed databases, and the exported public key into the general [pandalec/arch-repo](https://github.com/pandalec/arch-repo) repository (pushed with the `ARCH_REPO_TOKEN` secret, served via GitHub Pages); another opens a self-merging PR that writes the released version back into `Cargo.toml` on `main`. Run `scripts/release.sh` to create one.
+- **Release** runs on a `v*` tag: builds Linux binaries natively for amd64 and arm64, publishes the GitHub release with tarballs and a `checksums.txt`, and packages the binaries as signed pacman packages into the general [pandalec/arch-repo](https://github.com/pandalec/arch-repo) repository. `scripts/release.sh` bumps the version on `main` through a signed PR, then tags and pushes the merged commit.
 - **Dependabot** updates cargo dependencies and GitHub Actions daily; patch bumps auto-merge once CI passes.
 
 ## Theming
 
-Without a theme file, the terminal's own ANSI colors are used. With `~/.config/gratui/theme.toml` (a yazi-format theme), it is merged over the built-in palette matching its background color. The file is watched; edits apply to a running gratui within about a second.
+Without a theme file, the terminal's own ANSI colors are used; the selection bar takes its pair from the flavor's built-in palette, so its contrast is known either way. With `~/.config/gratui/theme.toml` (a yazi-format theme), it is merged over the built-in palette matching its background color. The file is watched; edits apply to a running gratui within about a second.
 
 `b` toggles the palette: a theme file serves only the flavor it was written for, so the toggled flavor falls back to that flavor's built-in palette (catppuccin mocha/latte); a second press returns to the theme file. Without a theme file, the toggle swaps the terminal colors for the opposite built-in palette.
