@@ -112,10 +112,11 @@ jobs:
           gpg --show-keys "${WORK}/seckey.asc"
       - name: Clone pandale arch repo
         env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader"
-          GIT_CONFIG_VALUE_0: "Authorization: Bearer ${{ secrets.ARCH_REPO_TOKEN }}"
+          REPO_TOKEN: ${{ secrets.ARCH_REPO_TOKEN }}
         run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${REPO_TOKEN}" | base64 -w0)"
           git clone --depth=1 "https://github.com/pandalec/arch-repo.git" "${WORK}/site"
       - name: Seed work dirs with the existing repo state
         run: |
@@ -139,10 +140,11 @@ jobs:
           gpg --show-keys "${WORK}/pandale-repo.asc"
       - name: Publish
         env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader"
-          GIT_CONFIG_VALUE_0: "Authorization: Bearer ${{ secrets.ARCH_REPO_TOKEN }}"
+          REPO_TOKEN: ${{ secrets.ARCH_REPO_TOKEN }}
         run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${REPO_TOKEN}" | base64 -w0)"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cd "${WORK}/site"
